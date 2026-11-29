@@ -22,7 +22,8 @@ export async function deliverVacation(
   AND now() >= greatest(s.activated_at,coalesce(s.starts_at,s.activated_at))
   AND (s.ends_at IS NULL OR now()<s.ends_at)
   AND EXISTS (SELECT 1 FROM messages msg JOIN mailboxes box ON box.id=msg.mailbox_id
-   WHERE msg.id=r.message_id AND box.identity_id=r.identity_id AND box.kind='inbox')))
+   WHERE msg.id=r.message_id AND box.identity_id=r.identity_id AND box.kind='inbox'
+   AND msg.workspace_id=r.workspace_id AND box.workspace_id=r.workspace_id)))
   RETURNING r.*
  `);
 	const reply = rows[0];
@@ -93,8 +94,14 @@ export async function dispatchVacation(queue: {
         WHERE status IN ('sending','reconciling') AND attempted_at < now()-interval '15 minutes'`);
 	await db.execute(sql`
   UPDATE vacation_replies r SET status='cancelled' WHERE r.status='pending'
-  AND NOT EXISTS (SELECT 1 FROM vacation_settings s WHERE s.identity_id=r.identity_id
-   AND s.period_id=r.period_id AND s.enabled AND (s.ends_at IS NULL OR s.ends_at>now()))
+  AND (
+   NOT EXISTS (SELECT 1 FROM vacation_settings s WHERE s.identity_id=r.identity_id
+    AND s.workspace_id=r.workspace_id AND s.period_id=r.period_id
+    AND s.enabled AND (s.ends_at IS NULL OR s.ends_at>now()))
+   OR NOT EXISTS (SELECT 1 FROM messages msg JOIN mailboxes box ON box.id=msg.mailbox_id
+    WHERE msg.id=r.message_id AND box.identity_id=r.identity_id AND box.kind='inbox'
+    AND msg.workspace_id=r.workspace_id AND box.workspace_id=r.workspace_id)
+  )
  `);
 	const pending = await db.execute(
 		sql`SELECT id FROM vacation_replies WHERE status IN ('pending','accepted') ORDER BY created_at LIMIT 100`,

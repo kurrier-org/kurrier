@@ -5,6 +5,7 @@ import {
 	getHeader,
 	readBody,
 	readMultipartFormData,
+	setResponseStatus,
 } from "h3";
 import { simpleParser } from "mailparser";
 import { v4 as uuidv4 } from "uuid";
@@ -29,6 +30,10 @@ export default defineEventHandler(async (event) => {
 			process.env.MAILGUN_WEBHOOK_SIGNING_KEY,
 		);
 		const rawMime = body["body-mime"];
+		if (typeof rawMime !== "string" || !rawMime) {
+			setResponseStatus(event, 406);
+			return { ok: false, error: "Missing MIME message" };
+		}
 		const parsed = await simpleParser(rawMime);
 
 		const identity = await resolveMailgunRecipient(
@@ -57,6 +62,8 @@ export default defineEventHandler(async (event) => {
 		);
 
 		if (!identity) {
+			// Mailgun treats 406 as a permanent rejection, unlike retryable failures.
+			setResponseStatus(event, 406);
 			return {
 				ok: false,
 				error: "No unique Mailgun identity for envelope recipient",
@@ -97,8 +104,10 @@ export default defineEventHandler(async (event) => {
 			mailgunSaysSpam || (spfFail && dkimFail && dmarcFail) || dmarcFail;
 
 		const receivingMailbox = authSaysJunk ? spamMb : inbox;
-		if (!receivingMailbox)
+		if (!receivingMailbox) {
+			setResponseStatus(event, 503);
 			return { ok: false, error: "Receiving mailbox not found" };
+		}
 
 		await parseAndStoreEmail(rawMime, {
 			vacationSource: {
@@ -116,6 +125,7 @@ export default defineEventHandler(async (event) => {
 		return { ok: true };
 	} catch (err) {
 		console.error("[Webhook] Mailgun inbound error", err);
+		setResponseStatus(event, 503);
 		return { ok: false };
 	}
 });

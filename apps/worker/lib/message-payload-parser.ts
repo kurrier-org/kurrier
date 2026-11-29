@@ -446,6 +446,7 @@ export async function parseAndStoreEmail(
 				tx,
 				inserted,
 				opts.vacationSource.envelopeSender,
+				opts.vacationSource.receivedAt,
 			);
 		}
 		return inserted;

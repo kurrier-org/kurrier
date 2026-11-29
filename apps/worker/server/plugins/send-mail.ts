@@ -347,6 +347,12 @@ export default defineNitroPlugin(async (nitroApp) => {
 				origRow = await getOriginalMessage(decodedForm);
 			}
 
+			// Accepted mail needs only a sent copy. If the original was deleted,
+			// reconcile it as a standalone message without submitting it again.
+			if (priorResponse && data.mode === "reply" && !origRow?.message) {
+				data.mode = "new";
+			}
+
 			const attrs = await generateMailAttrs({
 				data,
 				orig: origRow,

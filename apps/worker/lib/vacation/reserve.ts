@@ -7,6 +7,8 @@ export async function reserveVacationReply(
 	envelopeSender?: string,
 	receivedAt = new Date(),
 ) {
+	if (!(receivedAt instanceof Date) || !Number.isFinite(receivedAt.getTime()))
+		return;
 	const headers = (message.headersJson ?? {}) as Record<string, unknown>;
 	// Resolve the identity from the receiving inbox, never from caller-supplied IDs.
 	const result = (await tx.execute(sql`
