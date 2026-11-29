@@ -412,6 +412,7 @@
 	"vacationEnd": "End (optional)",
 	"vacationTimezone": "Dates use {timezone}. Leave dates empty to start now and continue until disabled.",
 	"vacationInvalidDates": "End must follow start",
+	"vacationPastDates": "New start and end dates cannot be in the past",
 	"vacationSave": "Save changes",
 	"vacationSaved": "Vacation settings saved",
 	"vacationLoadError": "Could not load settings",

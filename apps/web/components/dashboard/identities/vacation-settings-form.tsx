@@ -1,15 +1,17 @@
 "use client";
 
-import { Badge, Group, Switch, Text } from "@mantine/core";
+import { Group, Switch, Text } from "@mantine/core";
 import { DateTimePicker } from "@mantine/dates";
 import type { FieldConfig, FormState } from "@schema";
 import { useState } from "react";
 import { ReusableForm } from "@/components/common/reusable-form";
 import { useOptionalDictionary } from "@/components/providers/dictionary-provider";
+import { Badge } from "@/components/ui/badge";
 import {
 	saveVacationSettings,
 	type VacationSettings,
 } from "@/lib/actions/vacation";
+import { getVacationDateError } from "@/lib/vacation-dates";
 
 function localDate(value: string | null) {
 	if (!value) return null;
@@ -30,6 +32,7 @@ export default function VacationSettingsForm({
 }) {
 	const dict = useOptionalDictionary();
 	const [enabled, setEnabled] = useState(settings.enabled);
+	const [minimumDate, setMinimumDate] = useState(() => new Date());
 	const now = Date.now();
 	const status = !settings.enabled
 		? "disabled"
@@ -45,6 +48,16 @@ export default function VacationSettingsForm({
 			scheduled: dict?.platform?.vacationScheduled,
 			active: dict?.platform?.vacationActive,
 		}[status] ?? status;
+	const statusClasses = {
+		disabled:
+			"border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+		ended:
+			"border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-300",
+		scheduled:
+			"border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300",
+		active:
+			"border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300",
+	}[status];
 	const fields: FieldConfig[] = [
 		{
 			el: (
@@ -52,16 +65,7 @@ export default function VacationSettingsForm({
 					<Text size="sm" c="dimmed">
 						{dict?.platform?.vacationStatus ?? "Current status"}
 					</Text>
-					<Badge
-						variant="light"
-						color={
-							status === "active"
-								? "green"
-								: status === "scheduled"
-									? "blue"
-									: "gray"
-						}
-					>
+					<Badge variant="outline" className={statusClasses}>
 						{statusLabel}
 					</Badge>
 				</Group>
@@ -119,6 +123,8 @@ export default function VacationSettingsForm({
 			props: {
 				id: name,
 				defaultValue: localDate(settings[name]),
+				minDate: localDate(minimumDate.toISOString()),
+				onDropdownOpen: () => setMinimumDate(new Date()),
 				clearable: true,
 				valueFormat: "DD MMM YYYY hh:mm A",
 				placeholder: dict?.mailbox?.pickDateAndTime ?? "Pick date and time",
@@ -147,17 +153,31 @@ export default function VacationSettingsForm({
 		formData: FormData,
 	): Promise<FormState> {
 		try {
-			const date = (name: string) => {
+			const date = (name: "starts_at" | "ends_at") => {
 				const value = String(formData.get(name) ?? "");
+				// Preserve the saved instant when the minute-resolution field is unchanged.
+				if (
+					value &&
+					value.replace(" ", "T").slice(0, 16) === localDate(settings[name])
+				)
+					return settings[name];
 				return value ? new Date(value.replace(" ", "T")).toISOString() : null;
 			};
 			const starts_at = date("starts_at");
 			const ends_at = date("ends_at");
-			if (starts_at && ends_at && starts_at >= ends_at) {
+			const dateError = getVacationDateError(
+				{ enabled, starts_at, ends_at },
+				settings,
+			);
+			if (dateError) {
 				return {
 					errors: {
-						ends_at: [
-							dict?.platform?.vacationInvalidDates ?? "End must follow start",
+						[dateError.field]: [
+							dateError.reason === "order"
+								? (dict?.platform?.vacationInvalidDates ??
+									"End must follow start")
+								: (dict?.platform?.vacationPastDates ??
+									"New start and end dates cannot be in the past"),
 						],
 					},
 				};

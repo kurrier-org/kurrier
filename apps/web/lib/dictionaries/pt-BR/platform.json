@@ -412,6 +412,7 @@
 	"vacationEnd": "Fim (opcional)",
 	"vacationTimezone": "As datas usam {timezone}. Deixe-as vazias para começar agora e continuar até desativar.",
 	"vacationInvalidDates": "O fim deve ser posterior ao início",
+	"vacationPastDates": "As novas datas de início e fim não podem estar no passado",
 	"vacationSave": "Salvar alterações",
 	"vacationSaved": "Configurações de férias salvas",
 	"vacationLoadError": "Não foi possível carregar as configurações",

@@ -2,6 +2,7 @@
 import { db } from "@db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { getVacationDateError } from "@/lib/vacation-dates";
 import { isSignedIn } from "./auth";
 import { getWorkspaceId, requireWorkspaceAccess } from "./clients";
 
@@ -58,8 +59,20 @@ export async function saveVacationSettings(
 		.parse(input);
 	if (data.enabled && (!data.subject.trim() || !data.message.trim()))
 		throw new Error("Subject and message are required");
-	if (data.starts_at && data.ends_at && data.ends_at <= data.starts_at)
-		throw new Error("End must follow start");
+	const rows = await db.execute(sql`
+  SELECT enabled,starts_at,ends_at FROM vacation_settings
+  WHERE identity_id=${identityId} AND workspace_id=${workspaceId}
+ `);
+	const previous = rows[0]
+		? (JSON.parse(JSON.stringify(rows[0])) as VacationSettings)
+		: null;
+	const dateError = getVacationDateError(data, previous);
+	if (dateError)
+		throw new Error(
+			dateError.reason === "order"
+				? "End must follow start"
+				: "New start and end dates cannot be in the past",
+		);
 	if (data.enabled && !identity.smtp_account_id && identity.type !== "mailgun")
 		throw new Error("Vacation replies currently require SMTP/IMAP or Mailgun");
 	if (

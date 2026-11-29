@@ -408,6 +408,7 @@
 	"vacationEnd": "Koniec (opcjonalnie)",
 	"vacationTimezone": "Daty używają strefy {timezone}. Pozostaw puste, aby rozpocząć teraz i kontynuować do wyłączenia.",
 	"vacationInvalidDates": "Koniec musi przypadać po początku",
+	"vacationPastDates": "Nowe daty rozpoczęcia i zakończenia nie mogą być w przeszłości",
 	"vacationSave": "Zapisz zmiany",
 	"vacationSaved": "Zapisano ustawienia urlopowe",
 	"vacationLoadError": "Nie można wczytać ustawień",
