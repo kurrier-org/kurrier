@@ -11,6 +11,7 @@
 		"microsoft",
 		"inbound",
 		"jmap",
-		"mailtrap"
+		"mailtrap",
+		"mailkube"
 	]
 }

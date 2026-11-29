@@ -1,0 +1,91 @@
+---
+title: Mailkube
+description: Setting up Mailkube
+---
+
+# Mailkube
+
+Mailkube is a transactional email API.
+Kurrier sends through the Mailkube REST API with a single **API key**, no SMTP needed.
+
+---
+
+## 1. Overview
+
+Mailkube is a send-only provider in Kurrier: it sends mail, and mail to your domain does not reach Kurrier through it.
+Each Mailkube API key belongs to one sending domain, so a workspace sends from the domain of the key it stores.
+
+---
+
+## 2. Create an API Key
+
+1. In Mailkube, add your domain and verify its DNS records (SPF, DKIM and DMARC).
+2. Once the domain is active, open [Credentials](https://app.mailkube.com/domain/credentials#api) and create an API key for it.
+3. Copy the key. Mailkube shows it only once.
+
+---
+
+## 3. Adding Mailkube in Kurrier
+
+In Kurrier, go to:
+
+> **Dashboard → Providers → Mailkube → Edit**
+
+Enter the following field:
+
+| Field | Description | Example |
+|--------|--------------|----------|
+| **MAILKUBE_API_KEY** | Your Mailkube API key | `mk_...` |
+
+Click **Submit** to save your configuration.
+
+---
+
+## 4. Verify the Connection
+
+Click **Verify Connection** in the Mailkube card.
+Kurrier calls `GET /api-keys/me`, which succeeds only for a key that can send: its domain is active and fully verified in Mailkube.
+
+- ✅ **Success:** You'll see a verified badge next to your Mailkube provider.
+- ⚠️ **Failure:** See the troubleshooting table below.
+
+---
+
+## 5. Add the Domain Identity
+
+Go to **Identities**, add a domain, choose **Mailkube** and enter your key's domain.
+Kurrier accepts only that domain and marks it verified. It lists no DNS records, since DNS is managed in Mailkube.
+Any other domain is refused, and the error names the key's domain.
+
+Then add email identities under the domain.
+
+---
+
+## 6. Instance Settings
+
+Requests to Mailkube identify Kurrier as `kurrier/<version>`, after the SDK's own User-Agent token.
+To change it, set `MAILKUBE_USER_AGENT_SUFFIX` in your `.env`; an empty value drops it.
+
+The Mailkube SDK also reads `MAILKUBE_BASE_URL` and `MAILKUBE_LOG` from the environment.
+When set, they apply to every workspace on the instance.
+
+---
+
+## 7. Limits
+
+- Send-only: replies to your Mailkube domain do not arrive through this provider.
+- One API key, and so one sending domain, per workspace.
+- At most 50 `to` addresses per message, and a subject of at most 255 characters.
+- Mailkube refuses a message whose body links to more than 20 different domains, or to a domain on a blocklist.
+
+---
+
+## 8. Troubleshooting
+
+| Error | Meaning | Fix |
+|--------|----------|-----|
+| `403 invalid_api_key` | The key is wrong or revoked, its domain is not active in Mailkube, or your server's IP is outside the key's allowlist | Check the key and the domain's status in Mailkube |
+| `422 from_domain_not_allowed` | The identity's domain is not the key's domain | Send from an identity on the key's domain |
+| `422 quota_exceeded` | Your plan's sending quota is used up; the key still verifies | Wait for the quota window, or upgrade |
+| `429 rate_limit_exceeded` | Too many requests | Retry later |
+| `Timeout` | Network/firewall issue | Allow outbound HTTPS to `api.mailkube.com` |
