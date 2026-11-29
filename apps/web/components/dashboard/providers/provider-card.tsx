@@ -116,6 +116,12 @@ export default function ProviderCard({
 										"Mailgun credentials are valid and the account is reachable."
 									);
 
+								case "mailkube":
+									return (
+										dict?.platform?.mailkubeCredentialsValid ??
+										"Mailkube API key is valid and sending is enabled."
+									);
+
 								case "s3":
 									return (
 										dict?.platform?.s3CredentialsValid ??

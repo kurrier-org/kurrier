@@ -66,6 +66,12 @@ export const PROVIDERS: ProviderSpec[] = [
 		docsUrl: "https://postmarkapp.com/developer",
 		requiredEnv: ["POSTMARK_SERVER_TOKEN", "POSTMARK_ACCOUNT_TOKEN"],
 	},
+	{
+		key: "mailkube",
+		name: ProviderLabels.mailkube,
+		docsUrl: "https://docs.mailkube.com/",
+		requiredEnv: ["MAILKUBE_API_KEY"],
+	},
 ];
 
 export const GOOGLE_SPEC = {

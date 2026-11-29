@@ -1275,7 +1275,7 @@ export const verifyProviderAccount = async (
 						),
 				);
 			}
-		} else if (providerType === "sendgrid") {
+		} else if (providerType === "sendgrid" || providerType === "mailkube") {
 			const mailer = createMailer(providerType, providerSecret.parsedSecret);
 			res = await mailer.verify(String(providerSecret?.metaId), {});
 			const data = providerSecret.parsedSecret;
