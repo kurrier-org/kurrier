@@ -588,6 +588,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.910.0
         version: 3.910.0
+      '@mailkube/mailkube-node':
+        specifier: ^1.2.0
+        version: 1.3.0
       '@sendgrid/client':
         specifier: ^8.1.6
         version: 8.1.6
@@ -2094,6 +2097,10 @@ packages:
     resolution: {integrity: sha512-Fj0j8RnBpo43tVZUVoNK6BV/9AtDUM5S7DF3LB4qTYg1LMSZqi3yeCneUTLJD6XomQJlZzbI4mst89yspVSAnA==}
     cpu: [x64]
     os: [win32]
+
+  '@mailkube/mailkube-node@1.3.0':
+    resolution: {integrity: sha512-zNIna5+KB2IZzDgIlFmUBeSGdZlHLrT0fz+lClyMTyQEVybwIYKaE3JnjuKwLINy928Q+fpN5G3PG2y+61izdA==}
+    engines: {node: '>=22.12'}
 
   '@mantine/core@9.5.2':
     resolution: {integrity: sha512-yhnR+XVGmy7S66abvj/tF9SxzNJ+k60w+UZlC/vGOztrU2Cxpbr95gtrBrin4fpWyiE80qzVC2AY0WzaHPufWw==}
@@ -10601,6 +10608,8 @@ snapshots:
 
   '@libsql/win32-x64-msvc@0.5.22':
     optional: true
+
+  '@mailkube/mailkube-node@1.3.0': {}
 
   '@mantine/core@9.5.2(@mantine/hooks@9.5.2(react@19.3.1))(@types/react@19.2.15)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

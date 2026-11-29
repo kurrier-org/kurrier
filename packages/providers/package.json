@@ -16,6 +16,7 @@
 		"@aws-sdk/client-s3": "3.910.0",
 		"@aws-sdk/client-sts": "3.910.0",
 		"@aws-sdk/s3-request-presigner": "^3.910.0",
+		"@mailkube/mailkube-node": "^1.2.0",
 		"@sendgrid/client": "^8.1.6",
 		"@sendgrid/eventwebhook": "^8.0.0",
 		"@sendgrid/helpers": "^8.0.0",

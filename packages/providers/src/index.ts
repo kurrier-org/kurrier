@@ -5,6 +5,7 @@ import { SesMailer } from "./mail/ses";
 import { SendgridMailer } from "./mail/sendgrid";
 import { MailgunMailer } from "./mail/mailgun";
 import { PostmarkMailer } from "./mail/postmark";
+import { MailkubeMailer } from "./mail/mailkube";
 import { GoogleMailer } from "./mail/google";
 
 import { S3Store } from "./store/s3";
@@ -26,6 +27,8 @@ export function createMailer(provider: Providers, config: unknown): Mailer {
 			return MailgunMailer.from(config);
 		case "postmark":
 			return PostmarkMailer.from(config);
+		case "mailkube":
+			return MailkubeMailer.from(config);
 		default:
 			throw new Error(`Provider not implemented: ${provider}`);
 	}

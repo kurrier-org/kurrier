@@ -113,6 +113,16 @@ export const RawPostmarkConfigSchema = z
 
 export type PostmarkConfig = z.infer<typeof RawPostmarkConfigSchema>;
 
+export const RawMailkubeConfigSchema = z
+	.object({
+		MAILKUBE_API_KEY: z.string(),
+	})
+	.transform((r) => ({
+		mailkubeApiKey: r.MAILKUBE_API_KEY,
+	}));
+
+export type MailkubeConfig = z.infer<typeof RawMailkubeConfigSchema>;
+
 export type DnsType = "TXT" | "CNAME" | "MX";
 export type DnsRecord = {
 	type: DnsType;

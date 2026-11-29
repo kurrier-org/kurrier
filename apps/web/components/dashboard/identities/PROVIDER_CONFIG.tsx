@@ -80,4 +80,11 @@ export const PROVIDER_CONFIG: Record<
 		chipDark: "dark:bg-emerald-500/10 dark:border-emerald-900/40",
 		textDark: "dark:text-emerald-300",
 	},
+	mailkube: {
+		name: "Mailkube",
+		dot: "bg-indigo-500",
+		chip: "bg-indigo-50 border-indigo-200 text-indigo-700",
+		chipDark: "dark:bg-indigo-500/10 dark:border-indigo-900/40",
+		textDark: "dark:text-indigo-300",
+	},
 };

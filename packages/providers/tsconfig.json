@@ -11,7 +11,9 @@
 			"@common": ["../../packages/common/src/index.ts"],
 			"@common/*": ["../../packages/common/src/*"],
 			"@jmap": ["../../packages/jmap/src/index.ts"],
-			"@jmap/*": ["../../packages/jmap/src/*"]
+			"@jmap/*": ["../../packages/jmap/src/*"],
+			"@distribution": ["../../packages/distribution/src/index.ts"],
+			"@distribution/*": ["../../packages/distribution/src/*"]
 		}
 	},
 	"exclude": ["node_modules"]

@@ -11,6 +11,7 @@ export const providersList = [
 	"inbound",
 	"jmap",
 	"mailtrap",
+	"mailkube",
 ] as const;
 export const ProvidersEnum = z.enum(providersList);
 export type Providers = z.infer<typeof ProvidersEnum>;
@@ -26,6 +27,7 @@ export const ProviderLabels: Record<Providers, string> = {
 	inbound: "Kurrier Inbound",
 	jmap: "JMAP",
 	mailtrap: "Mailtrap Inbound",
+	mailkube: "Mailkube",
 
 	s3: "S3 Compatible Storage",
 };
