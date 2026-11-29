@@ -91,3 +91,55 @@ test("Mailgun authentication rejects altered and stale signatures", () => {
 		false,
 	);
 });
+
+test("IMAP uses mailparser's structured Return-Path address", async () => {
+	const { simpleParser } = await import("mailparser");
+	const parsed = await simpleParser(
+		[
+			"Return-Path: <Person+tag@example.com>",
+			"From: Person <person@example.com>",
+			"To: support@example.com",
+			"Subject: Hello",
+			"",
+			"Personal message",
+		].join("\r\n"),
+	);
+	const headers = Object.fromEntries(parsed.headers);
+	assert.equal(typeof headers["return-path"], "object");
+	assert.equal(
+		replyRecipient(headers, "support@example.com"),
+		"person+tag@example.com",
+	);
+});
+
+test("empty, ambiguous, and malformed structured Return-Path values are rejected", () => {
+	for (const value of [
+		{
+			value: [],
+			html: "<a>sender@example.com</a>",
+			text: "sender@example.com",
+		},
+		{ value: [{ address: "" }] },
+		{ value: [{ address: "one@example.com" }, { address: "two@example.com" }] },
+		{ value: [{ name: "sender@example.com" }] },
+		{ value: [{ address: "invalid" }] },
+		[{ value: [{ address: "sender@example.com" }] }],
+		{ value: [{ group: [{ address: "sender@example.com" }] }] },
+	]) {
+		assert.equal(
+			replyRecipient({ "return-path": value }, "support@example.com"),
+			null,
+		);
+	}
+});
+
+test("an explicit empty envelope sender overrides a valid structured Return-Path", () => {
+	assert.equal(
+		replyRecipient(
+			{ "return-path": { value: [{ address: "sender@example.com" }] } },
+			"support@example.com",
+			"",
+		),
+		null,
+	);
+});

@@ -1,3 +1,5 @@
+import { singleMailboxAddress } from "./address";
+
 export function replyRecipient(
 	headers: Record<string, unknown>,
 	identity: string,
@@ -35,10 +37,10 @@ export function replyRecipient(
 		)
 	)
 		return null;
-	const value =
-		envelopeSender ?? text("return-path").replace(/^.*<([^>]*)>.*$/, "$1");
-	const sender = value.trim().toLowerCase();
-	if (!sender || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(sender)) return null;
+	const sender = singleMailboxAddress(
+		envelopeSender !== undefined ? envelopeSender : normalized["return-path"],
+	);
+	if (!sender) return null;
 	if (
 		sender === identity.toLowerCase() ||
 		/^(mailer-daemon|postmaster|no-?reply)@/.test(sender)

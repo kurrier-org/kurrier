@@ -1,16 +1,16 @@
-import { validMailgunSignature } from "../../../../../../lib/vacation/mailgun-signature";
+import { db, identities, mailboxes, providers } from "@db";
+import { and, eq, sql } from "drizzle-orm";
 import {
 	defineEventHandler,
+	getHeader,
 	readBody,
 	readMultipartFormData,
-	getHeader,
 } from "h3";
 import { simpleParser } from "mailparser";
-import { db, identities, mailboxes } from "@db";
-import { eq } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { parseAndStoreEmail } from "../../../../../../lib/message-payload-parser";
-import { getToEmails } from "../sendgrid/inbound.post";
+import { resolveMailgunRecipient } from "../../../../../../lib/vacation/mailgun-recipient";
+import { validMailgunSignature } from "../../../../../../lib/vacation/mailgun-signature";
 
 export default defineEventHandler(async (event) => {
 	try {
@@ -31,16 +31,36 @@ export default defineEventHandler(async (event) => {
 		const rawMime = body["body-mime"];
 		const parsed = await simpleParser(rawMime);
 
-		const toAddress = getToEmails(parsed)[0] ?? null;
-
-		const [identity] = await db
-			.select()
-			.from(identities)
-			.where(eq(identities.value, toAddress));
+		const identity = await resolveMailgunRecipient(
+			body.recipient,
+			async (address) => {
+				const rows = await db
+					.select({ identity: identities })
+					.from(identities)
+					.innerJoin(
+						providers,
+						and(
+							eq(providers.id, identities.providerId),
+							eq(providers.workspaceId, identities.workspaceId),
+						),
+					)
+					.where(
+						and(
+							sql`lower(${identities.value}) = ${address}`,
+							eq(identities.kind, "email"),
+							eq(providers.type, "mailgun"),
+						),
+					)
+					.limit(2);
+				return rows.map((row) => row.identity);
+			},
+		);
 
 		if (!identity) {
-			console.log("No identity found for toAddress", toAddress);
-			return { ok: false, error: "No identity found for toAddress" };
+			return {
+				ok: false,
+				error: "No unique Mailgun identity for envelope recipient",
+			};
 		}
 
 		const emlId = uuidv4();
@@ -53,7 +73,12 @@ export default defineEventHandler(async (event) => {
 		const userMailboxes = await db
 			.select()
 			.from(mailboxes)
-			.where(eq(mailboxes.identityId, identity.id));
+			.where(
+				and(
+					eq(mailboxes.identityId, identity.id),
+					eq(mailboxes.workspaceId, identity.workspaceId),
+				),
+			);
 
 		const inbox = userMailboxes.find((m) => m.kind === "inbox");
 		const spamMb = userMailboxes.find((m) => m.kind === "spam");
@@ -71,6 +96,10 @@ export default defineEventHandler(async (event) => {
 		const authSaysJunk: boolean =
 			mailgunSaysSpam || (spfFail && dkimFail && dmarcFail) || dmarcFail;
 
+		const receivingMailbox = authSaysJunk ? spamMb : inbox;
+		if (!receivingMailbox)
+			return { ok: false, error: "Receiving mailbox not found" };
+
 		await parseAndStoreEmail(rawMime, {
 			vacationSource: {
 				trusted,
@@ -79,7 +108,7 @@ export default defineEventHandler(async (event) => {
 			},
 			ownerId: identity.ownerId,
 			workspaceId: identity.workspaceId,
-			mailboxId: authSaysJunk ? String(spamMb?.id) : String(inbox?.id),
+			mailboxId: receivingMailbox.id,
 			rawStorageKey,
 			emlKey: emlId,
 		});
