@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge, Group, Switch, Text } from "@mantine/core";
+import { DateTimePicker } from "@mantine/dates";
 import type { FieldConfig, FormState } from "@schema";
 import { useState } from "react";
 import { ReusableForm } from "@/components/common/reusable-form";
@@ -11,7 +12,7 @@ import {
 } from "@/lib/actions/vacation";
 
 function localDate(value: string | null) {
-	if (!value) return "";
+	if (!value) return null;
 	const date = new Date(value);
 	return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
 		.toISOString()
@@ -108,6 +109,8 @@ export default function VacationSettingsForm({
 		},
 		...(["starts_at", "ends_at"] as const).map((name) => ({
 			name,
+			kind: "custom" as const,
+			component: DateTimePicker,
 			label:
 				name === "starts_at"
 					? (dict?.platform?.vacationStart ?? "Start (optional)")
@@ -115,8 +118,14 @@ export default function VacationSettingsForm({
 			wrapperClasses: "col-span-12 sm:col-span-6",
 			props: {
 				id: name,
-				type: "datetime-local",
 				defaultValue: localDate(settings[name]),
+				clearable: true,
+				valueFormat: "DD MMM YYYY hh:mm A",
+				placeholder: dict?.mailbox?.pickDateAndTime ?? "Pick date and time",
+				timePickerProps: {
+					format: "12h",
+					withDropdown: true,
+				},
 			},
 		})),
 		{
@@ -140,7 +149,7 @@ export default function VacationSettingsForm({
 		try {
 			const date = (name: string) => {
 				const value = String(formData.get(name) ?? "");
-				return value ? new Date(value).toISOString() : null;
+				return value ? new Date(value.replace(" ", "T")).toISOString() : null;
 			};
 			const starts_at = date("starts_at");
 			const ends_at = date("ends_at");
