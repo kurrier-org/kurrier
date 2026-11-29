@@ -1,0 +1,33 @@
+---
+title: Vacation replies
+description: Configure automatic replies for an email identity.
+---
+
+Open **Identities**, choose **Vacation reply** on an email address, and set the
+subject, message, and optional start and end. Dates use your browser's timezone.
+Each sender receives one reply during the active period. Editing the message
+preserves the sender history. Disabling and enabling starts a new period.
+
+SMTP/IMAP and Mailgun identities are supported. Historical synchronization,
+spam, mailing lists, bounces, and automated messages do not trigger replies.
+Other inbound integrations remain ineligible until their authentication and
+header handling have been validated.
+
+For Mailgun, configure its HTTP webhook signing key in the environment shared
+by web and worker processes, then restart both:
+
+```dotenv
+MAILGUN_WEBHOOK_SIGNING_KEY=your-mailgun-http-webhook-signing-key
+```
+
+This is the HTTP webhook signing key from Mailgun, separate from the API key.
+Mailgun's receiving route must forward raw MIME to the publicly reachable
+`/api/v1/hooks/mailgun/mime` endpoint.
+
+Apply database migration `013_migration.sql` before starting the updated worker.
+Existing identities default to disabled.
+
+The worker dispatches durable pending replies every five seconds. If provider
+acceptance is uncertain, it retains the sender reservation and logs the reply
+ID for inspection. An uncertain submission is not automatically resent.
+Accepted submissions can retry sent-copy reconciliation without resending.
