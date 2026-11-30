@@ -47,7 +47,7 @@ async function Page({ params }: { params: Promise<{ locale: string }> }) {
 	]);
 
 	const options = [];
-	const emailProviderTypes = ["ses", "mailgun", "postmark"];
+	const emailProviderTypes = ["ses", "mailgun", "postmark", "mailkube"];
 
 	for (const providerAccount of userProviderAccounts) {
 		const secret = parseSecret(providerAccount);

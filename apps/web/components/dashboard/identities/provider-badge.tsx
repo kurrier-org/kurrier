@@ -14,6 +14,7 @@ const PROVIDER_NAME_KEYS: Record<string, string> = {
 	sendgrid: "providerNameSendgrid",
 	mailgun: "providerNameMailgun",
 	postmark: "providerNamePostmark",
+	mailkube: "providerNameMailkube",
 	smtp: "providerNameSmtp",
 };
 

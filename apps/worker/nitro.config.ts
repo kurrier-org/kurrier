@@ -22,6 +22,7 @@ export default defineNitroConfig({
 		"@distribution/*": "../../packages/distribution/src/*",
 		"@distribution/kurrier-server":
 			"../../packages/distribution/src/kurrier-server.ts",
+		"@distribution/version": "../../packages/distribution/src/version.ts",
 		"@extensions": "../../packages/extensions/src/index.ts",
 		"@extensions/*": "../../packages/extensions/src/*",
 	},
@@ -35,6 +36,7 @@ export default defineNitroConfig({
 			"@jmap",
 			"@distribution",
 			"@distribution/kurrier-server",
+			"@distribution/version",
 			"@extensions",
 		],
 	},
