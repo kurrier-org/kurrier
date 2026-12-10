@@ -1,3 +1,10 @@
 {
-	"overview": "개요"
+	"overview": "개요",
+	"navMail": "전체 메일",
+	"navContacts": "연락처",
+	"navCalendar": "캘린더",
+	"navDrive": "드라이브",
+	"navPlatform": "플랫폼",
+	"closeNavigation": "탐색 메뉴 닫기",
+	"logOut": "로그아웃"
 }

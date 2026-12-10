@@ -1,1 +1,26 @@
-{}
+{
+	"save": "저장",
+	"cancel": "취소",
+	"delete": "삭제",
+	"edit": "편집",
+	"close": "닫기",
+	"confirm": "확인",
+	"loading": "불러오는 중...",
+	"search": "검색",
+	"add": "추가",
+	"remove": "제거",
+	"yes": "예",
+	"no": "아니요",
+	"back": "뒤로",
+	"next": "다음",
+	"success": "성공",
+	"error": "오류",
+	"requiredField": "필수 입력 항목입니다",
+	"language": "언어",
+	"pickValue": "값 선택",
+	"connect": "연결",
+	"switchToLightMode": "라이트 모드로 전환",
+	"switchToDarkMode": "다크 모드로 전환",
+	"switchToThemePrefix": "",
+	"switchToThemeSuffix": " 테마로 전환"
+}

@@ -12,7 +12,7 @@ export const hasLocale = (locale: string): locale is Locale =>
 export const DAYJS_LOCALES: Record<Locale, string> = {
 	en: "en",
 	"pt-BR": "pt-br",
-	ko: "en",
+	ko: "ko",
 	pl: "pl",
 	ru: "ru",
 };
