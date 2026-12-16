@@ -278,7 +278,7 @@ function NewCalendarEventForm({
 							"No organizers(Email Identities) found."}{" "}
 						<br />{" "}
 						{dict?.calendar?.noOrganizersFoundHelp ??
-							"Please add atleast one email identity to create calendar events."}
+							"Please add at least one email identity to create calendar events."}
 					</Alert>
 				</>
 			) : (
