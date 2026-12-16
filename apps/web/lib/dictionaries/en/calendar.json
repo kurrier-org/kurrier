@@ -28,7 +28,7 @@
 	"notifyAttendees": "Notify attendees",
 	"sendEmailNotifications": "Send email notifications",
 	"noOrganizersFound": "No organizers(Email Identities) found.",
-	"noOrganizersFoundHelp": "Please add atleast one email identity to create calendar events.",
+	"noOrganizersFoundHelp": "Please add at least one email identity to create calendar events.",
 	"updateEvent": "Update event",
 	"repeat": "Repeat",
 	"doesNotRepeat": "Does not repeat",
