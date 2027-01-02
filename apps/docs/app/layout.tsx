@@ -1,11 +1,6 @@
 import "@/app/global.css";
 import { RootProvider } from "fumadocs-ui/provider/next";
-import { Inter } from "next/font/google";
 import Script from "next/script";
-
-const inter = Inter({
-	subsets: ["latin"],
-});
 
 export const metadata = {
 	title: {
@@ -53,7 +48,7 @@ export const metadata = {
 
 export default function Layout({ children }: LayoutProps<"/">) {
 	return (
-		<html lang="en" className={inter.className} suppressHydrationWarning>
+		<html lang="en" className="font-sans" suppressHydrationWarning>
 			<Script
 				id="tag-js"
 				async
