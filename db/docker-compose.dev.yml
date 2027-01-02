@@ -53,7 +53,7 @@ services:
       GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_SECRET_KEY}
       GARAGE_DEFAULT_BUCKET: ${GARAGE_BUCKET}
     volumes:
-      - ./garage/garage.toml:/etc/garage.toml
+      - ./init/garage/garage.toml:/etc/garage.toml
       - ./garage/data:/var/lib/garage/data
       - ./garage/meta:/var/lib/garage/meta
     command: >
@@ -95,7 +95,7 @@ services:
       - "5432:5432"
     volumes:
       - ./data:/var/lib/postgresql
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./init/init.sql:/docker-entrypoint-initdb.d/init.sql
     command: >
       postgres
       -c shared_buffers=256MB
