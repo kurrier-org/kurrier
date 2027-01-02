@@ -14,8 +14,9 @@ WORKDIR /repo/apps/worker
 ENV NITRO_PRESET=node-server
 RUN pnpm run build
 
-RUN rm -rf .output/server/node_modules/.nitro/nodemailer@9.0.6 \
-    && cp -RL node_modules/nodemailer .output/server/node_modules/.nitro/nodemailer@9.0.6
+# Nodemailer loads transport/composer files dynamically. Copy the complete locked
+# package into Nitro's traced location rather than relying on a versioned path.
+RUN node -e 'const fs = require("node:fs"); fs.cpSync(fs.realpathSync("node_modules/nodemailer"), fs.realpathSync(".output/server/node_modules/nodemailer"), { recursive: true });'
 
 FROM node:24.20.0-alpine
 WORKDIR /app
@@ -29,10 +30,8 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3001
 
-COPY apps/worker/package.json ./package.json
-COPY pnpm-lock.yaml ./pnpm-lock.yaml
-RUN corepack enable && corepack prepare pnpm@10.18.3 --activate && pnpm install --prod
-
+# Nitro traces production dependencies from the frozen build installation.
+# Do not resolve a second, unlocked dependency tree in the runtime image.
 COPY --from=build /repo/apps/worker/.output ./.output
 
 EXPOSE 3001
