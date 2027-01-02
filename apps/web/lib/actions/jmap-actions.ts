@@ -11,7 +11,7 @@ import {
 	workspaceIdentityMembers,
 } from "@db";
 
-import { currentSession, isSignedIn } from "@/lib/actions/auth";
+import { currentSession, isSignedIn } from "@/lib/auth-internal";
 
 import { getWorkspaceId, rlsClient } from "@/lib/actions/clients";
 

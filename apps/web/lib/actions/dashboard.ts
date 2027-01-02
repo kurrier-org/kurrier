@@ -47,7 +47,7 @@ import {
 	SmtpAccountFormSchema,
 	SYSTEM_MAILBOXES,
 } from "@schema";
-import { currentSession, isSignedIn } from "@/lib/actions/auth";
+import { currentSession, isSignedIn } from "@/lib/auth-internal";
 import {
 	and,
 	count,

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { getDefaultWorkspacePath, isSignedIn } from "@/lib/actions/auth";
+import { getDefaultWorkspacePath, isSignedIn } from "@/lib/auth-internal";
 import { withLocale } from "@/lib/utils";
 
 export async function AuthLayout({

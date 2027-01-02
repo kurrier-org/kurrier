@@ -8,7 +8,7 @@ import {
 } from "@db";
 import { and, eq, or } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { currentSession, isSignedIn } from "@/lib/actions/auth";
+import { currentSession, isSignedIn } from "@/lib/auth-internal";
 
 export const getWorkspaceId = async () => {
 	const cookieStore = await cookies();
@@ -82,9 +82,9 @@ export const rlsClientForWorkspace = async (workspaceId: string) => {
 // import { createDrizzleClientInstance, workspaceMembers, workspaces } from "@db";
 // import { and, eq, or } from "drizzle-orm";
 // import { cookies } from "next/headers";
-// import { currentSession, isSignedIn } from "@/lib/actions/auth";
+// import { currentSession, isSignedIn } from "@/lib/auth-internal";
 // =======
-// import {currentSession, isSignedIn} from "@/lib/actions/auth";
+// import {currentSession, isSignedIn} from "@/lib/auth-internal";
 // import {createDrizzleClientInstance, workspaceMembers, workspaces, WorkspaceRolesList} from "@db";
 // import type {WorkspaceRole} from "@db";
 // import {cookies} from "next/headers";

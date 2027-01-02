@@ -9,7 +9,7 @@ import {
 	createSessionForUser,
 	createUserWithWorkspace,
 	getWorkspaceRedirectUrl,
-} from "@/lib/actions/auth";
+} from "@/lib/auth-internal";
 
 const GOOGLE_ISSUER = "https://accounts.google.com";
 const GOOGLE_PROVIDER_NAME = "google";

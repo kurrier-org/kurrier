@@ -1,4 +1,4 @@
-import { rlsClient } from "@/lib/actions/clients";
+import { requireWorkspaceAccess, rlsClient } from "@/lib/actions/clients";
 import {
 	db,
 	users,
@@ -19,6 +19,7 @@ export const fetchWorkspace = async () => {
 };
 
 export const fetchWorkspaceMembers = async (id: string) => {
+	await requireWorkspaceAccess(id);
 	return await db
 		.select({
 			workspace_members: workspaceMembers,

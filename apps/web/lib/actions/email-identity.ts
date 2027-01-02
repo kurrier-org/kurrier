@@ -12,7 +12,7 @@ import {
 	updateSecret,
 } from "@db";
 import { defaultImapQuota, FormState, handleAction } from "@schema";
-import { currentSession, isSignedIn } from "@/lib/actions/auth";
+import { currentSession, isSignedIn } from "@/lib/auth-internal";
 import { getWorkspaceId, rlsClient } from "@/lib/actions/clients";
 import { checkDefaultWorkspaceIdentity } from "@/lib/actions/workspace";
 import {
