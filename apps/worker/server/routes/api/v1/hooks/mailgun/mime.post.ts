@@ -1,3 +1,7 @@
+import {
+	readMailgunPayload,
+	requireMailgunSignature,
+} from "../../../../../../lib/inbound-auth";
 import { defineEventHandler, readBody } from "h3";
 import { simpleParser } from "mailparser";
 import { db, identities, mailboxes } from "@db";
@@ -7,8 +11,9 @@ import { parseAndStoreEmail } from "../../../../../../lib/message-payload-parser
 import { getToEmails } from "../sendgrid/inbound.post";
 
 export default defineEventHandler(async (event) => {
+	const body = await readMailgunPayload(event);
+	requireMailgunSignature(body);
 	try {
-		const body = await readBody(event);
 		const rawMime = body["body-mime"];
 		const parsed = await simpleParser(rawMime);
 

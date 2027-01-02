@@ -40,11 +40,17 @@ const initProviders = async (userId: string, workspaceId: string) => {
 	await commonWorkerQueue.add("sync-providers", { userId, workspaceId });
 };
 
-const createUserWorkspace = async (userId: string, name?: string) => {
+type AuthTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const createUserWorkspace = async (
+	userId: string,
+	name: string | undefined,
+	tx: AuthTransaction,
+) => {
 	await kurrierServer.hooks.run("workspace.beforeCreate", {
 		userId,
 	});
-	const [workspace] = await db
+	const [workspace] = await tx
 		.insert(workspaces)
 		.values({
 			name: name ?? "Default Workspace",
@@ -107,6 +113,7 @@ export async function createUserWithWorkspace(opts: {
 	passwordHash: string;
 	workspaceName?: string;
 }) {
+	if (getPublicEnv().DISABLE_SIGNUP) return { error: "auth.signupDisabled" };
 	const [existing] = await db
 		.select()
 		.from(users)
@@ -116,24 +123,22 @@ export async function createUserWithWorkspace(opts: {
 		return { error: "auth.accountAlreadyExists" };
 	}
 
-	const [user] = await db
-		.insert(users)
-		.values({
-			email: opts.email,
-			passwordHash: opts.passwordHash,
-		})
-		.returning();
-
-	const workspace = await createUserWorkspace(user.id, opts.workspaceName);
-
-	await db
-		.insert(workspaceMembers)
-		.values({
-			workspaceId: workspace.id,
-			userId: user.id,
-			role: "owner",
-		})
-		.onConflictDoNothing();
+	const { user, workspace } = await db.transaction(async (tx) => {
+		const [user] = await tx
+			.insert(users)
+			.values({ email: opts.email, passwordHash: opts.passwordHash })
+			.returning();
+		const workspace = await createUserWorkspace(
+			user.id,
+			opts.workspaceName,
+			tx,
+		);
+		await tx
+			.insert(workspaceMembers)
+			.values({ workspaceId: workspace.id, userId: user.id, role: "owner" })
+			.onConflictDoNothing();
+		return { user, workspace };
+	});
 
 	await initProviders(user.id, workspace.id);
 	await applyPendingMigrations(user.id, workspace.id, opts.email);
@@ -246,6 +251,7 @@ export async function verifyAndDecode(
 		const { payload } = await jwtVerify<TokenClaims>(
 			token,
 			new TextEncoder().encode(JWT_SECRET),
+			{ algorithms: ["HS256"] },
 		);
 
 		if (!payload.sub) {

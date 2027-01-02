@@ -5,8 +5,15 @@ import {
 	validateApiKey,
 	validateIdentityOwnership,
 } from "../../../../../lib/api-helpers";
-import { db, identities, IdentityCreate, IdentityUpdateSchema } from "@db";
-import { eq } from "drizzle-orm";
+import {
+	db,
+	identities,
+	smtpAccounts,
+	providers,
+	IdentityCreate,
+	IdentityUpdateSchema,
+} from "@db";
+import { and, eq } from "drizzle-orm";
 
 export default defineEventHandler(async (event) => {
 	const { ownerId } = await validateApiKey(event);
@@ -29,10 +36,36 @@ export default defineEventHandler(async (event) => {
 			issues,
 		);
 	}
-	await validateIdentityOwnership({
+	const identity = await validateIdentityOwnership({
 		identityId: String(id),
 		ownerId,
 	});
+	const update = parsed.data as IdentityCreate;
+	if (
+		(update.ownerId && update.ownerId !== ownerId) ||
+		(update.workspaceId && update.workspaceId !== identity.workspaceId)
+	) {
+		return apiError(403, "FORBIDDEN", "Cannot reassign identity ownership");
+	}
+	for (const [id, table] of [
+		[update.smtpAccountId, smtpAccounts],
+		[update.providerId, providers],
+	] as const) {
+		if (!id) continue;
+		const [account] = await db
+			.select({ id: table.id })
+			.from(table)
+			.where(
+				and(
+					eq(table.id, id),
+					eq(table.ownerId, ownerId),
+					eq(table.workspaceId, identity.workspaceId),
+				),
+			)
+			.limit(1);
+		if (!account)
+			return apiError(403, "FORBIDDEN", "Account not found or access denied");
+	}
 	const [updated] = await db
 		.update(identities)
 		.set(parsed.data as IdentityCreate)

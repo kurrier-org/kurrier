@@ -207,6 +207,15 @@ export default function EmailViewer({ message }: { message: MessageEntity }) {
 				const { default: DOMPurify } = await import("dompurify");
 
 				const sanitized = DOMPurify.sanitize(rawHtml, {
+					FORBID_TAGS: [
+						"script",
+						"iframe",
+						"object",
+						"embed",
+						"form",
+						"base",
+						"meta",
+					],
 					USE_PROFILES: {
 						html: true,
 					},

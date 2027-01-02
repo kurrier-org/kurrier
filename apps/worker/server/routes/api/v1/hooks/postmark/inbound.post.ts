@@ -1,3 +1,4 @@
+import { requireInboundBasicAuth } from "../../../../../../lib/inbound-auth";
 import { defineEventHandler, readBody } from "h3";
 import { db, identities, mailboxes } from "@db";
 import { simpleParser } from "mailparser";
@@ -7,6 +8,7 @@ import { parseAndStoreEmail } from "../../../../../../lib/message-payload-parser
 import { getToEmails } from "../sendgrid/inbound.post";
 
 export default defineEventHandler(async (event) => {
+	requireInboundBasicAuth(event, "POSTMARK");
 	try {
 		const body = await readBody(event);
 

@@ -22,11 +22,12 @@
 		"check:locales": "tsx scripts/check-locales.ts",
 		"changeset": "changeset",
 		"publish-packages": "changeset publish",
-		"version-packages": "changeset version && pnpm install -w --no-frozen-lockfile && git add -A"
+		"version-packages": "changeset version && pnpm install -w --no-frozen-lockfile && git add -A",
+		"test:security": "node --test scripts/security-*.test.cjs"
 	},
 	"packageManager": "pnpm@10.0.0",
 	"devDependencies": {
-		"@aws-sdk/types": "3.910.0",
+		"@aws-sdk/types": "3.975.3",
 		"@biomejs/biome": "2.2.4",
 		"@changesets/changelog-github": "^0.5.1",
 		"@changesets/cli": "^2.29.7",
@@ -38,12 +39,12 @@
 		"tsx": "^4.20.6"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.910.0",
-		"@aws-sdk/client-ses": "^3.910.0",
-		"@aws-sdk/client-sesv2": "^3.1143.0",
-		"@aws-sdk/client-sns": "^3.910.0",
-		"@aws-sdk/client-sts": "^3.910.0",
-		"@aws-sdk/s3-request-presigner": "3.910.0",
+		"@aws-sdk/client-s3": "^3.1200.0",
+		"@aws-sdk/client-ses": "^3.1200.0",
+		"@aws-sdk/client-sesv2": "^3.1200.0",
+		"@aws-sdk/client-sns": "^3.1200.0",
+		"@aws-sdk/client-sts": "^3.1200.0",
+		"@aws-sdk/s3-request-presigner": "^3.1200.0",
 		"@sindresorhus/slugify": "^3.0.0",
 		"@vvo/tzdb": "^6.197.0",
 		"bullmq": "^5.81.4",
@@ -59,12 +60,15 @@
 		"ulid": "^3.0.1",
 		"uuid": "^13.0.0",
 		"validator": "^13.15.15",
-		"zod": "^4.4.3"
+		"zod": "^4.6.7"
 	},
 	"pnpm": {
 		"overrides": {
 			"@types/react": "19.2.15",
-			"@types/react-dom": "19.2.3"
+			"@types/react-dom": "19.2.3",
+			"cross-spawn@^7": "7.1.2",
+			"fast-xml-parser@^5": "5.12.2",
+			"postcss@^8": "8.5.26"
 		}
 	}
 }

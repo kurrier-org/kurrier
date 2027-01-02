@@ -728,6 +728,27 @@ export type FetchContactsForAttendeesResult = Awaited<
 	ReturnType<typeof getContactsForAttendeeIds>
 >;
 
+async function assertInviteReply(eventId: string, attendeeId: string) {
+	const rls = await rlsClient();
+	const [attendee] = await rls((tx) =>
+		tx
+			.select({ id: calendarEventAttendees.id })
+			.from(calendarEventAttendees)
+			.innerJoin(
+				calendarEvents,
+				eq(calendarEvents.id, calendarEventAttendees.eventId),
+			)
+			.where(
+				and(
+					eq(calendarEventAttendees.id, attendeeId),
+					eq(calendarEventAttendees.eventId, eventId),
+				),
+			)
+			.limit(1),
+	);
+	if (!attendee) throw new Error("Invitation not found or access denied");
+}
+
 export async function yesCalendarInvite(
 	_prev: FormState,
 	formData: FormData,
@@ -739,6 +760,7 @@ export async function yesCalendarInvite(
 			attendeeId: string;
 		};
 
+		await assertInviteReply(decodedForm.eventId, decodedForm.attendeeId);
 		const { davQueue, davEvents } = await getRedis();
 		const job = await davQueue.add("dav:calendar:itip-reply", {
 			eventId: decodedForm.eventId,
@@ -762,6 +784,7 @@ export async function noCalendarInvite(
 			attendeeId: string;
 		};
 
+		await assertInviteReply(decodedForm.eventId, decodedForm.attendeeId);
 		const { davQueue, davEvents } = await getRedis();
 		const job = await davQueue.add("dav:calendar:itip-reply", {
 			eventId: decodedForm.eventId,
@@ -785,6 +808,7 @@ export async function maybeCalendarInvite(
 			attendeeId: string;
 		};
 
+		await assertInviteReply(decodedForm.eventId, decodedForm.attendeeId);
 		const { davQueue, davEvents } = await getRedis();
 		const job = await davQueue.add("dav:calendar:itip-reply", {
 			eventId: decodedForm.eventId,

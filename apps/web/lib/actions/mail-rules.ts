@@ -1,5 +1,7 @@
 "use server";
 
+import { assertIdentityAccess } from "@/lib/authz";
+
 import { rlsClient } from "@/lib/actions/clients";
 import { mailRules, mailRuleActions, labels } from "@db";
 import {
@@ -13,6 +15,7 @@ import { revalidatePath } from "next/cache";
 import { decode } from "decode-formdata";
 
 export async function fetchMailRules(identityId: string) {
+	await assertIdentityAccess(identityId);
 	const rls = await rlsClient();
 
 	return rls(async (tx) => {
@@ -219,6 +222,7 @@ export async function createMailRule(payload: {
 	match: MatchPayload;
 	actions: RuleAction[];
 }) {
+	await assertIdentityAccess(payload.identityId);
 	const rls = await rlsClient();
 
 	return rls(async (tx) => {

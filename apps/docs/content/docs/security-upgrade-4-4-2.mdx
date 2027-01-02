@@ -1,0 +1,53 @@
+---
+title: Security upgrade to v4.4.2
+description: Required session, inbound webhook and identity-provider changes for the v4.4.2 maintenance release.
+---
+
+This upgrade includes authentication and authorization fixes. Update both the web and worker services together. Back up PostgreSQL and your environment configuration before proceeding; keep backups private.
+
+## Required operator steps
+
+1. Stop the web and worker services while applying the upgrade.
+2. Replace `JWT_SECRET` with a new random value shared by the web and worker. This invalidates all existing browser sessions. Users must sign in again. Do **not** rotate `APP_SECRET_ENCRYPTION_KEY`: it protects stored integration credentials and must remain available to decrypt existing data.
+3. If you receive mail through SendGrid, Postmark or Mailgun, configure the authentication below before restarting the worker. Unconfigured or unauthenticated inbound endpoints now reject requests. IMAP/Gmail synchronization and signed SES notifications do not use these new variables.
+4. Pull the v4.4.2 web and worker images, apply the shipped migrations, then restart both services. Use your existing Compose project and environment file. For the bundled deployment, run the commands below from its `db` directory after updating its image pins to v4.4.2.
+
+```bash
+docker compose stop web worker
+docker compose pull web worker
+docker compose run --rm migrate
+docker compose up -d web worker
+```
+
+Generate each new secret independently, for example with `openssl rand -hex 32`. Store the output in your private environment file; do not commit it or paste it into an issue. Retain the previous image versions and a database backup for recovery. A rollback to an older image also restores its old security behavior, so prefer fixing an upgrade problem over leaving an older release exposed.
+
+## Authenticate inbound webhooks
+
+Use HTTPS for provider callbacks. Configure the worker with the relevant variables and configure the provider to send matching credentials.
+
+| Provider | Worker configuration | Provider configuration |
+| --- | --- | --- |
+| SendGrid Inbound Parse | `SENDGRID_INBOUND_TOKEN`, at least 32 characters | Set the callback URL to `https://kurrier:TOKEN@your-host/api/v1/hooks/sendgrid/inbound`, using your generated token in place of `TOKEN`. Keep Send Raw enabled. |
+| Postmark inbound | `POSTMARK_INBOUND_TOKEN`, at least 32 characters | Set the callback URL to `https://kurrier:TOKEN@your-host/api/v1/hooks/postmark/inbound`. |
+| Mailgun receiving route | `MAILGUN_WEBHOOK_SIGNING_KEY` | Use the account's **HTTP webhook signing key**, not its API or sending key. The endpoint verifies the signed `timestamp`, `token` and `signature` fields. |
+
+Set `SENDGRID_INBOUND_TOKEN` on the web service too if you use Kurrier to configure SendGrid's inbound callback. Existing provider callback URLs must be updated; setting an environment variable alone does not update an already registered URL. Keep credentials out of access logs and screenshots. URL-encode special characters if your token is not hexadecimal.
+
+Mailgun signatures must be within five minutes of server time. Keep the host clock synchronized. A missing configuration returns `503`; invalid credentials or signatures return `401`. Check provider delivery logs after the upgrade and test receipt with a disposable mailbox. Do not remove authentication to silence an error.
+
+These mechanisms follow [SendGrid's authenticated inbound example](https://www.twilio.com/en-us/blog/microservice-template-handle-sendgrid-inbound-parse), [Postmark's webhook protection guidance](https://postmarkapp.com/developer/webhooks/webhooks-overview#protecting-your-webhook), and [Mailgun's webhook signature documentation](https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/securing-webhooks).
+
+## OIDC and connected accounts
+
+`DISABLE_SIGNUP=true` now applies to new OIDC accounts as well as local signup. Previously linked external identities can still sign in. Linking a new external identity to an existing Kurrier account requires an authenticated session for that account; a matching email address alone is insufficient. Sign in with an already configured method before starting the linking flow.
+
+Google and Microsoft mail-provider connection callbacks also require the original signed-in user and authorized workspace. If a session expires during consent, sign in and restart the connection flow.
+
+## Check the upgrade
+
+- Confirm that normal login works and that sessions issued before the `JWT_SECRET` change are rejected.
+- Check that disabled signup remains disabled, including through OIDC.
+- Test a mailbox, an attachment download, a contact image and any configured inbound provider.
+- Check worker startup and synchronization logs. Investigate errors without exposing private messages or provider tokens.
+
+Report suspected security problems privately using the repository's [security policy](https://github.com/kurrier-org/kurrier/security/policy).

@@ -1,5 +1,13 @@
 "use server";
 
+import {
+	assertIdentityAccess,
+	assertMailboxAccess,
+	assertThreadsInMailbox,
+	assertMessageAccess,
+	assertStorageKeyAccess,
+} from "@/lib/authz";
+
 import { cache } from "react";
 import { rlsClient } from "@/lib/actions/clients";
 import {
@@ -359,6 +367,20 @@ export async function sendMail(
 		};
 	}
 
+	const actor = await isSignedIn();
+	if (!actor) throw new Error("Not authenticated");
+	decodedForm.actorUserId = actor.id;
+	decodedForm.workspaceId = identity.workspaceId;
+	if (decodedForm.originalMessageId)
+		await assertMessageAccess(String(decodedForm.originalMessageId));
+	const attachments =
+		typeof decodedForm.attachments === "string"
+			? JSON.parse(decodedForm.attachments || "[]")
+			: [];
+	if (!Array.isArray(attachments)) throw new Error("Invalid attachments");
+	for (const attachment of attachments)
+		await assertStorageKeyAccess(String(attachment.path ?? ""));
+
 	const signaturePublicId =
 		typeof decodedForm.signaturePublicId === "string"
 			? decodedForm.signaturePublicId.trim()
@@ -525,15 +547,8 @@ export async function sendMail(
 }
 
 export const deltaFetch = async ({ identityId }: { identityId: string }) => {
-	const [identity] = await db
-		.select()
-		.from(identities)
-		.where(eq(identities.id, identityId))
-		.limit(1);
+	const identity = await assertIdentityAccess(identityId);
 
-	if (!identity) {
-		return;
-	}
 	if (!(await canSyncWorkspace())) {
 		console.info(
 			`[delta-fetch:${identityId}] mail sync disabled for workspace ${identity.workspaceId}`,
@@ -681,6 +696,10 @@ export const backfillMailboxes = async (
 	identityId: string,
 	workspaceId: string,
 ) => {
+	const allowedIdentity = await assertIdentityAccess(identityId);
+	if (allowedIdentity.workspaceId !== workspaceId)
+		throw new Error("Workspace mismatch");
+
 	if (!(await canSyncWorkspace())) {
 		console.info(
 			`[backfill:${identityId}] mail sync disabled for workspace ${workspaceId}`,
@@ -712,6 +731,10 @@ export const backfillGoogleMailboxes = async (
 	identityId: string,
 	workspaceId: string,
 ) => {
+	const allowedIdentity = await assertIdentityAccess(identityId);
+	if (allowedIdentity.workspaceId !== workspaceId)
+		throw new Error("Workspace mismatch");
+
 	if (!(await canSyncWorkspace())) {
 		console.info(
 			`[backfill:${identityId}] mail sync disabled for workspace ${workspaceId}`,
@@ -753,6 +776,10 @@ export const backfillAccount = async (
 	identityId: string,
 	workspaceId: string,
 ) => {
+	const allowedIdentity = await assertIdentityAccess(identityId);
+	if (allowedIdentity.workspaceId !== workspaceId)
+		throw new Error("Workspace mismatch");
+
 	const { smtpQueue, imapBackfillQueue } = await getRedis();
 	await smtpQueue.add(
 		"imap:start-idle",
@@ -819,6 +846,8 @@ export async function setReadStatus(
 			throw new Error("Invalid read operation");
 		}
 
+		await assertThreadsInMailbox(threadIds, mailboxId);
+
 		const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
 		await Promise.all(
@@ -857,6 +886,8 @@ export const moveToTrash = async (
 		.filter(Boolean);
 
 	if (!ids.length || !mailboxId) return;
+
+	await assertThreadsInMailbox(ids, mailboxId);
 
 	const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
@@ -920,6 +951,8 @@ export async function toggleStar(
 		if (!threadId || !mailboxId) {
 			throw new Error("Missing thread or mailbox");
 		}
+
+		await assertThreadsInMailbox([threadId], mailboxId);
 
 		const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
@@ -1200,6 +1233,12 @@ export async function addNewMailboxFolder(
 		};
 	}
 
+	await assertIdentityAccess(identityId);
+	if (parentId) {
+		const parent = await assertMailboxAccess(parentId);
+		if (parent.identityId !== identityId)
+			throw new Error("Invalid parent folder");
+	}
 	const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
 	const job = await mailInteractiveQueue.add(
@@ -1240,30 +1279,9 @@ export async function deleteMailboxFolder({
 		return { success: false, error: "Unauthorized" };
 	}
 
-	const [identity] = await db
-		.select({ id: identities.id })
-		.from(identities)
-		.where(eq(identities.publicId, identityId))
-		.limit(1);
-
-	if (!identity) {
-		return { success: false, error: "Identity not found" };
-	}
-
-	const [mailbox] = await db
-		.select({
-			id: mailboxes.id,
-			identityId: mailboxes.identityId,
-		})
-		.from(mailboxes)
-		.where(
-			and(eq(mailboxes.id, mailboxId), eq(mailboxes.identityId, identity.id)),
-		)
-		.limit(1);
-
-	if (!mailbox) {
-		return { success: false, error: "Folder not found" };
-	}
+	const identity = await assertIdentityAccess(identityId, true);
+	const mailbox = await assertMailboxAccess(mailboxId);
+	if (mailbox.identityId !== identity.id) throw new Error("Folder not found");
 
 	const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
@@ -1307,6 +1325,12 @@ export async function moveToFolder(
 			throw new Error("Source and destination mailboxes are the same");
 		}
 
+		await assertThreadsInMailbox(threadIds, fromMailboxId);
+		const source = await assertMailboxAccess(fromMailboxId);
+		const target = await assertMailboxAccess(toMailboxId);
+		if (source.identityId !== target.identityId)
+			throw new Error("Cannot move between identities");
+
 		const { mailInteractiveQueue, mailInteractiveEvents } = await getRedis();
 
 		const jobs = await Promise.all(
@@ -1334,6 +1358,7 @@ export async function moveToFolder(
 }
 
 export const clearImapClients = async (identityId: string) => {
+	await assertIdentityAccess(identityId);
 	const { smtpQueue } = await getRedis();
 	await smtpQueue.add(
 		"imap:stop-idle",
@@ -1552,27 +1577,32 @@ export async function oneClickUnsubscribe(
 	return handleAction(async () => {
 		const decodedForm = decode(formData);
 		const id = String(decodedForm.mailSubscriptionId);
-		const [sub] = await db
-			.select()
-			.from(mailSubscriptions)
-			.where(and(eq(mailSubscriptions.id, id)))
-			.limit(1);
+		const rls = await rlsClient();
+		const [sub] = await rls((tx) =>
+			tx
+				.select()
+				.from(mailSubscriptions)
+				.where(and(eq(mailSubscriptions.id, id)))
+				.limit(1),
+		);
 		if (!sub?.unsubscribeHttpUrl)
 			return { success: false, error: "mailbox.subscriptionNotFound" };
 		await fetch(sub.unsubscribeHttpUrl, {
 			method: "POST",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
 			body: "List-Unsubscribe=One-Click",
-			redirect: "follow",
+			redirect: "error",
 		});
-		await db
-			.update(mailSubscriptions)
-			.set({
-				status: "unsubscribed",
-				unsubscribedAt: new Date(),
-				updatedAt: new Date(),
-			})
-			.where(eq(mailSubscriptions.id, id));
+		await rls((tx) =>
+			tx
+				.update(mailSubscriptions)
+				.set({
+					status: "unsubscribed",
+					unsubscribedAt: new Date(),
+					updatedAt: new Date(),
+				})
+				.where(eq(mailSubscriptions.id, id)),
+		);
 		revalidatePath(String(decodedForm.pathname));
 		return { success: true };
 	});

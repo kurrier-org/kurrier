@@ -11,10 +11,14 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { simpleParser } from "mailparser";
 import { eq } from "drizzle-orm";
 import { parseAndStoreEmail } from "../../../../../../../lib/message-payload-parser";
-import { MessageValidator } from "aws-sns-validator";
+import MessageValidator from "sns-validator";
 const snsValidator = new MessageValidator();
 async function verifySnsMessage(message: unknown): Promise<void> {
-	await snsValidator.validate(message as Record<string, unknown>);
+	await new Promise<void>((resolve, reject) => {
+		snsValidator.validate(message as object, (error: Error | null) =>
+			error ? reject(error) : resolve(),
+		);
+	});
 }
 function isSafeSnsSubscribeUrl(value: unknown): value is string {
 	if (typeof value !== "string") return false;
@@ -94,8 +98,6 @@ export default defineEventHandler(async (event) => {
 
 			const parsed = await simpleParser(rawEmail);
 			const headers = parsed.headers as Map<string, any>;
-
-			console.dir(parsed, { depth: 10 });
 
 			const userMailboxes = await db
 				.select()

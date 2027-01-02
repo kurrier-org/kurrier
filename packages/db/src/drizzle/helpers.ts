@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { PgTable, PgColumn, pgPolicy } from "drizzle-orm/pg-core";
 
 import { db } from "./init-db";
@@ -37,12 +37,13 @@ export async function decryptAdminSecrets({
 		.leftJoin(secretsMeta, eq(secretIdCol as any, secretsMeta.id))
 		.leftJoin(providers, eq(foreignCol as any, providers.id))
 		.leftJoin(smtpAccounts, eq(foreignCol as any, smtpAccounts.id))
-		.where(eq(secretsMeta.ownerId, ownerId))
+		.where(
+			and(
+				eq(secretsMeta.ownerId, ownerId),
+				parentId ? eq(foreignCol as any, parentId) : undefined,
+			),
+		)
 		.$dynamic();
-
-	if (parentId) {
-		q = q.where(eq(foreignCol as any, parentId));
-	}
 
 	const rows = await q;
 

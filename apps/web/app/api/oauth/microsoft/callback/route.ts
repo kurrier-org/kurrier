@@ -1,3 +1,5 @@
+import { isSignedIn } from "@/lib/auth-internal";
+import { requireWorkspaceAccess } from "@/lib/actions/clients";
 import * as client from "openid-client";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -41,6 +43,12 @@ export async function GET(request: NextRequest) {
 	) {
 		return NextResponse.redirect(new URL("/auth/login", process.env.WEB_URL));
 	}
+
+	const user = await isSignedIn();
+	if (!user || user.id !== ownerId) {
+		return NextResponse.redirect(new URL("/auth/login", process.env.WEB_URL));
+	}
+	await requireWorkspaceAccess(workspaceId);
 
 	const config = await client.discovery(
 		new URL("https://login.microsoftonline.com/common/v2.0"),

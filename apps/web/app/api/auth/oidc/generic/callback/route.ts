@@ -1,3 +1,4 @@
+import { isSignedIn } from "@/lib/auth-internal";
 import * as client from "openid-client";
 import argon2 from "argon2";
 import crypto from "node:crypto";
@@ -162,6 +163,10 @@ export async function GET(request: NextRequest) {
 			.where(eq(users.email, email))
 			.limit(1);
 
+		if (existingUser && (await isSignedIn())?.id !== existingUser.id) {
+			// Linking an existing account requires its current authenticated session.
+			return NextResponse.redirect(new URL("/auth/login", baseUrl));
+		}
 		if (!existingUser) {
 			const passwordHash = await argon2.hash(crypto.randomUUID());
 

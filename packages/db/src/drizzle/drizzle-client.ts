@@ -1,7 +1,9 @@
 import { PgDatabase } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { jwtDecode, JwtPayload } from "jwt-decode";
 import { db, db_rls } from "./init-db";
+import { jwtVerify } from "jose";
+import { workspaceMembers, workspaces } from "./schema";
 
 export function decode(accessToken: string) {
 	try {
@@ -56,7 +58,35 @@ export async function createDrizzleClientInstance(
 	session: string,
 	ctx: { workspaceId?: string },
 ) {
-	return createDrizzle(decode(session ?? ""), ctx, {
+	const secret = process.env.JWT_SECRET;
+	if (!secret || !session) throw new Error("Not authenticated");
+	const { payload } = await jwtVerify(
+		session,
+		new TextEncoder().encode(secret),
+		{ algorithms: ["HS256"] },
+	);
+	if (!payload.sub) throw new Error("Not authenticated");
+	if (ctx.workspaceId) {
+		const [workspace] = await db
+			.select({ id: workspaces.id })
+			.from(workspaces)
+			.leftJoin(
+				workspaceMembers,
+				eq(workspaceMembers.workspaceId, workspaces.id),
+			)
+			.where(
+				and(
+					eq(workspaces.id, ctx.workspaceId),
+					or(
+						eq(workspaces.ownerId, payload.sub),
+						eq(workspaceMembers.userId, payload.sub),
+					),
+				),
+			)
+			.limit(1);
+		if (!workspace) throw new Error("Workspace not found or access denied");
+	}
+	return createDrizzle({ sub: payload.sub }, ctx, {
 		admin: db,
 		client: db_rls,
 	});

@@ -65,6 +65,8 @@ export default defineEventHandler(async (event) => {
 
 	const payload = {
 		...data,
+		actorUserId: ownerId,
+		workspaceId: identity.workspaceId,
 		newMessageId: id,
 		messageMailboxId: "",
 		sentMailboxId: String(sentMailbox.id),

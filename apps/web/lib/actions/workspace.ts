@@ -362,7 +362,7 @@ export const updateWorkSpaceContext = async (
 	id: string,
 	user?: UserEntity,
 ) => {
-	const currentUser = user ?? (await isSignedIn());
+	const currentUser = await isSignedIn();
 
 	if (!currentUser?.id) {
 		throw new Error("Not authenticated.");

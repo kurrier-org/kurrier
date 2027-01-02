@@ -1,6 +1,12 @@
 "use server";
 
 import {
+	assertIdentityAccess,
+	assertIdentityManagement,
+	assertOwnedSmtpAccount,
+} from "@/lib/authz";
+
+import {
 	apiKeys,
 	createSecret,
 	davAccounts,
@@ -411,6 +417,7 @@ export type FetchDecryptedSecretsResultRow =
 
 export const deleteSmtpAccount = async (id: string): Promise<FormState> => {
 	return handleAction(async () => {
+		await assertOwnedSmtpAccount(id);
 		const rls = await rlsClient();
 
 		await rls(async (tx) => {
@@ -488,7 +495,15 @@ export async function initializeDomainIdentity(
 			const { WEB_URL } = getPublicEnv();
 			const localTunnelUrl = await kvGet("local-tunnel-url");
 			const url = localTunnelUrl ? localTunnelUrl : WEB_URL;
-			opts.webHookUrl = `${url}/api/v1/hooks/sendgrid/inbound`;
+			const token = process.env.SENDGRID_INBOUND_TOKEN;
+			if (!token || token.length < 32)
+				throw new Error(
+					"Configure SENDGRID_INBOUND_TOKEN before enabling inbound SendGrid",
+				);
+			const hookUrl = new URL("/api/v1/hooks/sendgrid/inbound", String(url));
+			hookUrl.username = "kurrier";
+			hookUrl.password = token;
+			opts.webHookUrl = hookUrl.toString();
 		}
 		const identity = await mailer.addDomain(String(data?.value), opts);
 
@@ -541,6 +556,17 @@ export async function verifyDomainIdentity(
 	providerAccount: FetchDecryptedSecretsResult[number] | undefined,
 ): Promise<FormState<DomainIdentity>> {
 	return handleAction(async () => {
+		const identity = await assertIdentityManagement(
+			userDomainIdentity.identities.id,
+		);
+		const [stored] = await fetchDecryptedSecrets({
+			linkTable: providerSecrets,
+			foreignCol: providerSecrets.providerId,
+			secretIdCol: providerSecrets.secretId,
+			parentId: String(identity.providerId),
+		});
+		if (!stored) throw new Error("Provider not found");
+		providerAccount = stored;
 		const decrypted = providerAccount?.parsedSecret;
 		const mailer = createMailer(
 			providerAccount?.provider?.type as Providers,
@@ -560,10 +586,7 @@ export async function verifyDomainIdentity(
 			}
 		}
 
-		const response = await mailer.verifyDomain(
-			userDomainIdentity.identities.value,
-			opts,
-		);
+		const response = await mailer.verifyDomain(identity.value, opts);
 
 		const rls = await rlsClient();
 		await rls((tx) =>
@@ -572,7 +595,7 @@ export async function verifyDomainIdentity(
 				.set({
 					status: response.status,
 				})
-				.where(eq(identities.id, userDomainIdentity?.identities.id)),
+				.where(eq(identities.id, identity.id)),
 		);
 		revalidatePath(DASHBOARD_PATH);
 		return {
@@ -620,6 +643,10 @@ export const initializeMailboxes = async (
 	userId: string,
 	workspaceId: string,
 ) => {
+	emailIdentity = await assertIdentityManagement(emailIdentity.id);
+	if (emailIdentity.workspaceId !== workspaceId)
+		throw new Error("Workspace mismatch");
+	userId = emailIdentity.ownerId;
 	if (emailIdentity.kind !== "email") return;
 
 	if ((emailIdentity.metaData as any)?.provider === "google") {
@@ -681,6 +708,7 @@ const assignWorkspaceMembersToIdentity = async (
 export const assignIdentityToAllWorkspaceMembers = async (
 	identity: IdentityEntity,
 ) => {
+	identity = await assertIdentityManagement(identity.id);
 	const rls = await rlsClient();
 
 	const members = await rls((tx) =>
@@ -940,6 +968,30 @@ export const testSendingEmail = async (
 	decryptedSecrets: Record<any, unknown>,
 ) => {
 	return handleAction(async () => {
+		await assertIdentityAccess(userIdentity.identities.id);
+		const actual = (await fetchUserIdentities()).find(
+			(row) => row.identities.id === userIdentity.identities.id,
+		);
+		if (!actual) throw new Error("Identity not found");
+		userIdentity = actual;
+		decryptedSecrets = {};
+		const parentId =
+			actual.identities.smtpAccountId ?? actual.identities.providerId;
+		if (parentId) {
+			const isSmtp = Boolean(actual.identities.smtpAccountId);
+			const [stored] = await fetchDecryptedSecrets({
+				linkTable: isSmtp ? smtpAccountSecrets : providerSecrets,
+				foreignCol: isSmtp
+					? smtpAccountSecrets.accountId
+					: providerSecrets.providerId,
+				secretIdCol: isSmtp
+					? smtpAccountSecrets.secretId
+					: providerSecrets.secretId,
+				parentId,
+			});
+			if (!stored) throw new Error("Account not found");
+			decryptedSecrets = stored.parsedSecret;
+		}
 		if (userIdentity?.smtp_accounts) {
 			const mailer = createMailer("smtp", decryptedSecrets);
 
@@ -992,12 +1044,15 @@ export const testSendingEmail = async (
 
 export const fetchUserIdentities = async () => {
 	const workspaceId = await getWorkspaceId();
-	return db
-		.select()
-		.from(identities)
-		.leftJoin(smtpAccounts, eq(identities.smtpAccountId, smtpAccounts.id))
-		.leftJoin(providers, eq(identities.providerId, providers.id))
-		.where(and(eq(identities.workspaceId, workspaceId)));
+	const rls = await rlsClient();
+	return rls((tx) =>
+		tx
+			.select()
+			.from(identities)
+			.leftJoin(smtpAccounts, eq(identities.smtpAccountId, smtpAccounts.id))
+			.leftJoin(providers, eq(identities.providerId, providers.id))
+			.where(and(eq(identities.workspaceId, workspaceId))),
+	);
 };
 
 export const deleteDomainIdentity = async (
@@ -1005,14 +1060,23 @@ export const deleteDomainIdentity = async (
 	providerAccount: FetchDecryptedSecretsResult[number] | undefined,
 ): Promise<FormState> => {
 	return handleAction(async () => {
+		const identity = await assertIdentityManagement(
+			userDomainIdentity.identities.id,
+		);
+		const [stored] = await fetchDecryptedSecrets({
+			linkTable: providerSecrets,
+			foreignCol: providerSecrets.providerId,
+			secretIdCol: providerSecrets.secretId,
+			parentId: String(identity.providerId),
+		});
+		if (!stored) throw new Error("Provider not found");
+		providerAccount = stored;
 		const rls = await rlsClient();
 		const emailsUsingThisDomain = await rls((tx) =>
 			tx
 				.select()
 				.from(identities)
-				.where(
-					eq(identities.domainIdentityId, userDomainIdentity?.identities.id),
-				),
+				.where(eq(identities.domainIdentityId, identity.id)),
 		);
 		if (emailsUsingThisDomain.length > 0) {
 			throw new Error(
@@ -1025,11 +1089,9 @@ export const deleteDomainIdentity = async (
 			providerAccount?.provider?.type as Providers,
 			decrypted,
 		);
-		await mailer.removeDomain(String(userDomainIdentity?.identities.value));
+		await mailer.removeDomain(String(identity.value));
 		await rls((tx) =>
-			tx
-				.delete(identities)
-				.where(eq(identities.id, userDomainIdentity?.identities.id)),
+			tx.delete(identities).where(eq(identities.id, identity.id)),
 		);
 
 		revalidatePath(DASHBOARD_PATH);
@@ -1064,7 +1126,7 @@ export const deleteEmailIdentity = async (
 	userIdentity: FetchUserIdentitiesResult[number],
 ) => {
 	return handleAction(async () => {
-		const identity = userIdentity.identities;
+		const identity = await assertIdentityManagement(userIdentity.identities.id);
 		const isGoogle = identity?.metaData?.provider === "google";
 		const isMicrosoft = identity?.metaData?.provider === "microsoft";
 
@@ -1093,7 +1155,7 @@ export const deleteEmailIdentity = async (
 					updatedAt: new Date(),
 				})
 				.where(eq(microsoftAccounts.identityId, identity.id));
-		} else if (!userIdentity.smtp_accounts) {
+		} else if (!identity.smtpAccountId) {
 			const [secret] = await fetchDecryptedSecrets({
 				linkTable: providerSecrets,
 				foreignCol: providerSecrets.providerId,
@@ -1101,7 +1163,8 @@ export const deleteEmailIdentity = async (
 				parentId: String(identity.providerId),
 			});
 
-			const providerType = userIdentity.providers?.type as Providers;
+			const providerType = (await getProviderById(String(identity.providerId)))
+				?.type as Providers;
 			const mailer = createMailer(providerType, secret.parsedSecret);
 
 			if (providerType === "ses") {
@@ -1140,6 +1203,18 @@ export const verifyProviderAccount = async (
 	providerSecret: FetchDecryptedSecretsResultRow,
 ) => {
 	return handleAction(async () => {
+		await rlsClient();
+		const providerId = String(providerSecret.linkRow?.providerId ?? "");
+		const [stored] = await fetchDecryptedSecrets({
+			linkTable: providerSecrets,
+			foreignCol: providerSecrets.providerId,
+			secretIdCol: providerSecrets.secretId,
+			parentId: providerId,
+		});
+		if (!stored?.provider) throw new Error("Provider not found");
+		providerSecret = stored;
+		providerType = stored.provider.type;
+
 		let res = { ok: false, message: "Not implemented" } as VerifyResult;
 		const workspaceId = await getWorkspaceId();
 		if (providerType === "ses") {
@@ -1542,6 +1617,7 @@ export type FetchUserAPIKeysResult = Awaited<
 >;
 
 export const regenerateDavPassword = async () => {
+	await rlsClient();
 	const { davEvents, davQueue } = await getRedis();
 	const user = await isSignedIn();
 	const workspaceId = await getWorkspaceId();
@@ -1758,6 +1834,16 @@ export type FetchGoogleAccountsResultRow = FetchGoogleAccountsResult[number];
 
 export const verifyGoogleAccount = async (googleAccountId: string) => {
 	return handleAction(async () => {
+		const rls = await rlsClient();
+		const [account] = await rls((tx) =>
+			tx
+				.select({ id: googleAccounts.id })
+				.from(googleAccounts)
+				.where(eq(googleAccounts.id, googleAccountId))
+				.limit(1),
+		);
+		if (!account) throw new Error("Google account not found or access denied");
+
 		try {
 			const { gmail, googleAccount, markConnected } =
 				await gmailClientForGoogleAccount(googleAccountId);

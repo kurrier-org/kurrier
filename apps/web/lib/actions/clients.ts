@@ -1,4 +1,3 @@
-
 import {
 	createDrizzleClientInstance,
 	workspaceMembers,
@@ -23,9 +22,21 @@ export const getWorkspacePublicId = async () => {
 };
 
 export const getWorkspaceRole = async (): Promise<WorkspaceRole | null> => {
-	const cookieStore = await cookies();
-	const role = cookieStore.get("workspaceRole")?.value;
-	return WorkspaceRolesList.find((r) => r === role) ?? null;
+	const user = await isSignedIn();
+	if (!user) return null;
+	const workspaceId = await getWorkspaceId();
+	const { db } = await import("@db");
+	const [membership] = await db
+		.select({ role: workspaceMembers.role })
+		.from(workspaceMembers)
+		.where(
+			and(
+				eq(workspaceMembers.workspaceId, workspaceId),
+				eq(workspaceMembers.userId, user.id),
+			),
+		)
+		.limit(1);
+	return membership?.role ?? null;
 };
 
 export const rlsClient = async () => {
@@ -47,17 +58,11 @@ export const requireWorkspaceAccess = async (workspaceId: string) => {
 	const rows = await admin
 		.select({ id: workspaces.id })
 		.from(workspaces)
-		.leftJoin(
-			workspaceMembers,
-			eq(workspaceMembers.workspaceId, workspaces.id),
-		)
+		.leftJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
 		.where(
 			and(
 				eq(workspaces.id, workspaceId),
-				or(
-					eq(workspaces.ownerId, userId),
-					eq(workspaceMembers.userId, userId),
-				),
+				or(eq(workspaces.ownerId, userId), eq(workspaceMembers.userId, userId)),
 			),
 		)
 		.limit(1);
@@ -75,8 +80,6 @@ export const rlsClientForWorkspace = async (workspaceId: string) => {
 
 	return rls;
 };
-
-
 
 // <<<<<<< HEAD
 // import { createDrizzleClientInstance, workspaceMembers, workspaces } from "@db";

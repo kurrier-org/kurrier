@@ -84,7 +84,10 @@ export default defineNitroPlugin(async (nitroApp) => {
 		console.error(`[send-mail] ${job?.id} failed: ${err?.message}`);
 	});
 
-	const getOriginalMessage = async (decodedForm: Record<any, any>) => {
+	const getOriginalMessage = async (
+		decodedForm: Record<any, any>,
+		workspaceId: string,
+	) => {
 		const [message] = await db
 			.select({
 				message: messages,
@@ -98,7 +101,12 @@ export default defineNitroPlugin(async (nitroApp) => {
 			.leftJoin(identities, eq(mailboxes.identityId, identities.id))
 			.leftJoin(providers, eq(identities.providerId, providers.id))
 			.leftJoin(smtpAccounts, eq(identities.smtpAccountId, smtpAccounts.id))
-			.where(eq(messages.id, String(decodedForm.originalMessageId)));
+			.where(
+				and(
+					eq(messages.id, String(decodedForm.originalMessageId)),
+					eq(messages.workspaceId, workspaceId),
+				),
+			);
 
 		return message;
 	};
@@ -291,6 +299,8 @@ export default defineNitroPlugin(async (nitroApp) => {
 
 			const attachmentBlobs = await fetchAttachmentBlobs(
 				decodedForm.attachments as string,
+				String(decodedForm.actorUserId || mailbox.identity.ownerId),
+				mailbox.identity.workspaceId,
 			);
 
 			function recipientArray(value: unknown, field: string): string[] {
@@ -329,7 +339,12 @@ export default defineNitroPlugin(async (nitroApp) => {
 				(data.mode === "reply" || data.mode === "forward") &&
 				decodedForm.originalMessageId
 			) {
-				origRow = await getOriginalMessage(decodedForm);
+				origRow = await getOriginalMessage(
+					decodedForm,
+					mailbox.identity.workspaceId,
+				);
+				if (!origRow)
+					throw new Error("Original message not found or access denied");
 			}
 
 			const { subject, text, html } = await generateMailAttrs({
@@ -641,6 +656,8 @@ export default defineNitroPlugin(async (nitroApp) => {
 
 	async function fetchAttachmentBlobs(
 		attachmentsString: string,
+		actorUserId: string,
+		workspaceId: string,
 	): Promise<AttachmentDownload[]> {
 		let attachments: unknown = [];
 		try {
@@ -661,6 +678,21 @@ export default defineNitroPlugin(async (nitroApp) => {
 		try {
 			const downloads = await Promise.all(
 				candidates.map(async (attachment: any): Promise<AttachmentDownload> => {
+					const key = String(attachment.path);
+					if (!key.startsWith(`private/${actorUserId}/`)) {
+						const [stored] = await db
+							.select({ id: messageAttachments.id })
+							.from(messageAttachments)
+							.where(
+								and(
+									eq(messageAttachments.path, key),
+									eq(messageAttachments.workspaceId, workspaceId),
+								),
+							)
+							.limit(1);
+						if (!stored)
+							throw new Error("Attachment not found or access denied");
+					}
 					const command = new GetObjectCommand({
 						Bucket: serverConfig.S3_BUCKET,
 						Key: String(attachment.path),

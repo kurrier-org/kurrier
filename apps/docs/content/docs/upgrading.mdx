@@ -3,6 +3,10 @@ title: Upgrading Kurrier
 description: A guide to upgrading Kurrier to the latest version.
 ---
 
+## Upgrading to v4.4.2
+
+Read the [v4.4.2 security upgrade instructions](/docs/security-upgrade-4-4-2) before updating. This release requires browser-session invalidation and authenticated inbound webhook configuration for SendGrid, Postmark and Mailgun. Update the web and worker together; do not rotate your stored-credential encryption key.
+
 Unless otherwise noted in the release notes, upgrading Kurrier is as simple as pulling the latest Docker images and restarting your services.
 
 ```bash

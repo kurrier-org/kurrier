@@ -1,5 +1,7 @@
 "use server";
 
+import { assertOwnedSmtpAccount } from "@/lib/authz";
+
 import {
 	createSecret,
 	db,
@@ -44,6 +46,8 @@ export async function createEmailIdentity(
 		};
 	}
 
+	await assertOwnedSmtpAccount(input.smtpAccountId);
+
 	const identityData = IdentityInsertSchema.parse({
 		workspaceId,
 		ownerId: userId,
@@ -77,6 +81,7 @@ export async function verifySMTPAccount(
 	smtpAccountId: string,
 ): Promise<FormState<VerifyResult>> {
 	return handleAction(async () => {
+		await assertOwnedSmtpAccount(smtpAccountId);
 		const [smtpSecret] = await fetchDecryptedSecrets({
 			linkTable: smtpAccountSecrets,
 			foreignCol: smtpAccountSecrets.accountId,

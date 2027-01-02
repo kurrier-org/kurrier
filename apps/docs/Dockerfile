@@ -11,7 +11,7 @@ RUN corepack enable && corepack prepare pnpm@10.18.3 --activate
 # copy app and build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm install --no-frozen-lockfile && pnpm run build
+RUN pnpm install --frozen-lockfile && pnpm run build
 
 # --- runtime ---
 FROM node:22-alpine AS runtime

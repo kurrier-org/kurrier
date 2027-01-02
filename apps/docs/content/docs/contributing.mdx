@@ -55,3 +55,9 @@ Once Docker finishes starting up, open the following URLs in your browser:
     To access Kurrier dashboard, signup and create your user account on http://localhost:3000/auth/signup
 </Callout>
 
+
+## Security regression checks
+
+Run `pnpm test:security` from the repository root before changing authentication, authorization, storage signing or mail job enqueueing. The tests include negative access-control cases and positive supported paths. After a web production build, they also inspect its generated Server Action manifest. A test that uses the manifest is skipped when no build exists; release validation must run it against the final production build.
+
+The root `pnpm-lock.yaml` is authoritative for the application workspace. Do not add a second lockfile under `apps/web`. The documentation application has its own lockfile for standalone builds; update it when changing documentation dependencies.

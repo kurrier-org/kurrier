@@ -1,5 +1,7 @@
 "use server";
 
+import { assertStorageKeyAccess } from "@/lib/authz";
+
 import { isSignedIn } from "@/lib/actions/auth";
 import { getPublicEnv, getServerEnv } from "@schema";
 import {
@@ -22,6 +24,9 @@ export async function createAttachmentUploadUrl(input: {
 	const user = await isSignedIn();
 	if (!user) throw new Error("Unauthorized");
 	const { S3_BUCKET } = getServerEnv();
+
+	if (!/^[0-9a-f-]{36}$/i.test(input.messageId))
+		throw new Error("Invalid message id");
 
 	const ext = input.fileName.includes(".")
 		? input.fileName.split(".").pop()
@@ -48,6 +53,7 @@ export async function createAttachmentUploadUrl(input: {
 }
 
 export async function createAttachmentDownloadUrl(path: string) {
+	await assertStorageKeyAccess(path);
 	const user = await isSignedIn();
 	if (!user) throw new Error("Unauthorized");
 	const { S3_BUCKET } = getServerEnv();
@@ -88,7 +94,31 @@ export async function uploadContactProfileAction(params: {
 	mainPath: string;
 	thumbPath: string;
 }) {
+	const user = await isSignedIn();
+	if (!user) throw new Error("Unauthorized");
+	await rlsClient();
 	const { mainFile, thumbFile, mainPath, thumbPath } = params;
+	const prefix = `private/${user.id}/contacts/`;
+	for (const key of [mainPath, thumbPath]) {
+		if (
+			typeof key !== "string" ||
+			!key.startsWith(prefix) ||
+			key.includes("\\") ||
+			key.split("/").some((part) => part === "." || part === "..")
+		) {
+			throw new Error("Invalid contact image key");
+		}
+	}
+	for (const file of [mainFile, thumbFile]) {
+		if (
+			!(file instanceof File) ||
+			!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+			file.size <= 0 ||
+			file.size > 5 * 1024 * 1024
+		) {
+			throw new Error("Invalid contact image");
+		}
+	}
 
 	const mainBuffer = Buffer.from(await mainFile.arrayBuffer());
 	const thumbBuffer = Buffer.from(await thumbFile.arrayBuffer());

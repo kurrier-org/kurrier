@@ -1,3 +1,4 @@
+import { requireInboundBasicAuth } from "../../../../../../lib/inbound-auth";
 import { defineEventHandler, readMultipartFormData } from "h3";
 import { db, identities, mailboxes } from "@db";
 import { ParsedMail, simpleParser } from "mailparser";
@@ -14,6 +15,7 @@ export function getToEmails(parsed: ParsedMail): string[] {
 }
 
 export default defineEventHandler(async (event) => {
+	requireInboundBasicAuth(event, "SENDGRID");
 	try {
 		const parts = await readMultipartFormData(event);
 		if (!parts) return { ok: false, error: "No multipart body" };

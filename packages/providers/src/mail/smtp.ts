@@ -182,6 +182,25 @@ export class SmtpMailer implements Mailer {
 		error?: string;
 	}> {
 		try {
+			const headerValues = [
+				opts.from,
+				...to,
+				...(opts.cc ?? []),
+				...(opts.bcc ?? []),
+				opts.subject,
+				opts.inReplyTo,
+				...(opts.references ?? []),
+				...Object.keys(opts.headers ?? {}),
+				...Object.values(opts.headers ?? {}),
+				...(opts.attachments ?? []).map((item) => item.name),
+			];
+			if (
+				headerValues.some(
+					(value) => typeof value === "string" && /[\r\n]/.test(value),
+				)
+			) {
+				throw new Error("Invalid newline in mail header");
+			}
 			const attachments = await Promise.all(
 				(opts.attachments ?? []).map(async (attachment) => ({
 					filename: attachment.name,
