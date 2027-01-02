@@ -2,7 +2,7 @@ import {
 	readMailgunPayload,
 	requireMailgunSignature,
 } from "../../../../../../lib/inbound-auth";
-import { defineEventHandler, readBody } from "h3";
+import { defineEventHandler } from "h3";
 import { simpleParser } from "mailparser";
 import { db, identities, mailboxes } from "@db";
 import { eq } from "drizzle-orm";
