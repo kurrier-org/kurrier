@@ -88,7 +88,9 @@ Fetch an identity by its ID.
 
 ### `PATCH /identities/{id}`
 
-Partially update an identity.
+Update `displayName`, `smtpAccountId` or `providerId`. Linked accounts must belong to the API key owner and the identity's workspace. Changing a linked account resets verification; verify the identity again before sending.
+
+Other fields are rejected, including ownership, workspace, address, verification status, domain links and metadata. Use the supported creation and verification flows instead of assigning these fields directly.
 
 ---
 

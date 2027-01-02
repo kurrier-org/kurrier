@@ -10,7 +10,6 @@ import {
 	identities,
 	smtpAccounts,
 	providers,
-	IdentityCreate,
 	IdentityUpdateSchema,
 } from "@db";
 import { and, eq } from "drizzle-orm";
@@ -22,7 +21,13 @@ export default defineEventHandler(async (event) => {
 		return apiError(400, "INVALID_IDENTITY_ID", "Identity id is required");
 	}
 	const body = await readBody(event).catch(() => ({}));
-	const parsed = IdentityUpdateSchema.safeParse(body);
+	const parsed = IdentityUpdateSchema.pick({
+		displayName: true,
+		smtpAccountId: true,
+		providerId: true,
+	})
+		.strict()
+		.safeParse(body);
 	if (!parsed.success) {
 		const issues = parsed.error.issues.map((issue) => ({
 			path: issue.path.join("."),
@@ -40,13 +45,7 @@ export default defineEventHandler(async (event) => {
 		identityId: String(id),
 		ownerId,
 	});
-	const update = parsed.data as IdentityCreate;
-	if (
-		(update.ownerId && update.ownerId !== ownerId) ||
-		(update.workspaceId && update.workspaceId !== identity.workspaceId)
-	) {
-		return apiError(403, "FORBIDDEN", "Cannot reassign identity ownership");
-	}
+	const update = parsed.data;
 	for (const [id, table] of [
 		[update.smtpAccountId, smtpAccounts],
 		[update.providerId, providers],
@@ -68,7 +67,12 @@ export default defineEventHandler(async (event) => {
 	}
 	const [updated] = await db
 		.update(identities)
-		.set(parsed.data as IdentityCreate)
+		.set({
+			...update,
+			...(update.smtpAccountId !== undefined || update.providerId !== undefined
+				? { status: "unverified" as const }
+				: {}),
+		})
 		.where(eq(identities.id, String(id)))
 		.returning();
 	return apiSuccess(updated);
